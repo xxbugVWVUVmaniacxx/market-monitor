@@ -5,9 +5,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, nativeImage, screen } from 'electron';
+import { app, ipcMain, nativeImage, screen } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { COMPACT_WIDTH } from '../shared/ipc';
+import { COMPACT_WIDTH, IPC } from '../shared/ipc';
 import type { RenderReport } from '../shared/types';
 import type { Controller } from './controller';
 import { trayIconPath } from './tray';
@@ -16,7 +16,15 @@ const SMOKE_TIMEOUT_MS = 30_000;
 const SCREENSHOT_TIMEOUT_MS = 45_000;
 const UI_TIMEOUT_MS = 60_000;
 
-function out(line: string, code: number): void {
+let exiting = false;
+
+/** Print the single result line and exit. Only the first call wins. */
+export function out(line: string, code: number): void {
+  if (exiting) {
+    console.error(`(ignored after exit was requested) ${line}`);
+    return;
+  }
+  exiting = true;
   process.stdout.write(`${line}\n`, () => app.exit(code));
 }
 
@@ -284,7 +292,7 @@ async function uiPhase1(ctrl: Controller, ui: UiDriver, win: BrowserWindow, chec
   ui.store.flush();
 }
 
-async function uiPhase2(ui: UiDriver, win: BrowserWindow, checks: string[]): Promise<void> {
+async function uiPhase2(ctrl: Controller, ui: UiDriver, win: BrowserWindow, checks: string[]): Promise<void> {
   const s = ui.store.get();
   if (!sameList(s.symbols, ['BTC-USD', 'AAPL'])) throw new Error(`symbols not restored: ${s.symbols.join(',')}`);
   await ui.waitFor('rows restored in order', async () => sameList(await ui.order(), ['BTC-USD', 'AAPL']));
@@ -299,6 +307,25 @@ async function uiPhase2(ui: UiDriver, win: BrowserWindow, checks: string[]): Pro
   const b = s.bounds;
   if (!b || b.x !== x || b.y !== y) throw new Error(`position not restored: ${x},${y} vs ${JSON.stringify(b)}`);
   checks.push(`window position restored (${x}, ${y})`);
+
+  // Regression: renderer IPC that arrives after the window is destroyed (e.g.
+  // during shutdown) must be ignored. It used to throw inside the ipcMain
+  // listener, which Electron reports with a blocking error dialog.
+  const deadSender = win.webContents;
+  win.destroy();
+  await ui.waitFor('window reference cleared', () => ctrl.win === null, 2_000);
+  const late: [string, unknown][] = [
+    [IPC.resizeToContent, 300],
+    [IPC.reportRendered, { rows: 0, prices: {} }],
+    [IPC.hide, undefined],
+    [IPC.openUpdatePage, undefined],
+  ];
+  for (const [channel, arg] of late) ipcMain.emit(channel, { sender: deadSender }, arg);
+  ctrl.broadcast();
+  ctrl.resizeToContent(300);
+  ctrl.toggleWindow();
+  ctrl.hideWindow();
+  checks.push('late IPC and window calls after the window is destroyed are ignored (no crash)');
 }
 
 export async function runUiCheck(ctrl: Controller, phase: 1 | 2): Promise<void> {
@@ -312,7 +339,7 @@ export async function runUiCheck(ctrl: Controller, phase: 1 | 2): Promise<void> 
     const ui = new UiDriver(ctrl, win);
     await ui.waitForJs('renderer ready', `document.body.dataset.ready === '1'`);
     if (phase === 1) await uiPhase1(ctrl, ui, win, checks);
-    else await uiPhase2(ui, win, checks);
+    else await uiPhase2(ctrl, ui, win, checks);
     clearTimeout(timer);
     out(`SMOKE-UI PHASE${phase} OK ${JSON.stringify(checks)}`, 0);
   } catch (e) {

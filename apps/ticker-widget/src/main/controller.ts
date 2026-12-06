@@ -23,7 +23,7 @@ export interface ControllerOptions {
 export class Controller {
   readonly store: SettingsStore;
   readonly poller: Poller;
-  win: BrowserWindow | null = null;
+  private winRef: BrowserWindow | null = null;
   tray: AppTray | null = null;
   quitting = false;
   lastReport: RenderReport | null = null;
@@ -42,15 +42,26 @@ export class Controller {
     });
   }
 
+  /** The widget window, or null once it is closed/destroyed (never a dead object). */
+  get win(): BrowserWindow | null {
+    const w = this.winRef;
+    if (!w || w.isDestroyed() || w.webContents.isDestroyed()) return null;
+    return w;
+  }
+
   createWindow(): BrowserWindow {
-    this.win = createWidgetWindow({
+    const win = createWidgetWindow({
       settings: this.store.get(),
       shouldHideOnClose: () => !this.quitting,
       onMoved: (pos: WindowPosition) => this.store.update({ bounds: pos }),
     });
-    this.win.on('show', () => this.tray?.refresh());
-    this.win.on('hide', () => this.tray?.refresh());
-    return this.win;
+    win.on('show', () => this.tray?.refresh());
+    win.on('hide', () => this.tray?.refresh());
+    win.on('closed', () => {
+      if (this.winRef === win) this.winRef = null;
+    });
+    this.winRef = win;
+    return win;
   }
 
   state(): AppState {
@@ -63,8 +74,7 @@ export class Controller {
   }
 
   broadcast(): void {
-    const win = this.win;
-    if (win && !win.isDestroyed()) win.webContents.send(IPC.stateUpdate, this.state());
+    this.win?.webContents.send(IPC.stateUpdate, this.state());
     this.tray?.refresh();
   }
 
@@ -110,7 +120,8 @@ export class Controller {
   setCompact(on: unknown): void {
     if (typeof on !== 'boolean') return;
     this.store.update({ compact: on });
-    if (this.win) fitToContent(this.win, on, this.contentHeight);
+    const win = this.win;
+    if (win) fitToContent(win, on, this.contentHeight);
     this.broadcast();
   }
 
@@ -146,9 +157,10 @@ export class Controller {
   }
 
   resizeToContent(height: unknown): void {
-    if (typeof height !== 'number' || !Number.isFinite(height) || !this.win) return;
+    const win = this.win;
+    if (typeof height !== 'number' || !Number.isFinite(height) || !win) return;
     this.contentHeight = height;
-    fitToContent(this.win, this.store.get().compact, height);
+    fitToContent(win, this.store.get().compact, height);
     if (this.showOnFirstFit) {
       this.showOnFirstFit = false;
       this.showWindow();
@@ -170,7 +182,7 @@ export class Controller {
 
   showWindow(): void {
     const win = this.win;
-    if (!win || win.isDestroyed()) return;
+    if (!win) return;
     win.show();
     win.focus();
   }

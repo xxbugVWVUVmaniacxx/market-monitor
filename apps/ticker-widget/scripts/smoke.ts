@@ -15,8 +15,10 @@ fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 if (line?.startsWith('SMOKE OK') && r.code === 0) {
   console.log(line);
 } else {
-  const reason = line ?? `SMOKE FAIL ${r.timedOut ? 'timed out' : `exited with code ${r.code}`} without a result`;
-  console.log(reason.startsWith('SMOKE FAIL') ? reason : `SMOKE FAIL ${reason}`);
+  const how = r.timedOut ? 'timed out' : `exited with code ${r.code}`;
+  if (line?.startsWith('SMOKE FAIL')) console.log(line);
+  else if (line) console.log(`SMOKE FAIL app printed "${line}" but ${how}`);
+  else console.log(`SMOKE FAIL ${how} without a result`);
   if (r.stderr.trim()) console.error(r.stderr.trim());
   process.exitCode = 1;
 }

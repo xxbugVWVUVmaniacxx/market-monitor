@@ -3,7 +3,7 @@ import { app, nativeTheme, powerMonitor } from 'electron';
 import { parseCli } from '../shared/cli';
 import { defaultSettings } from '../shared/settings';
 import { Controller } from './controller';
-import { runScreenshot, runSmoke, runUiCheck } from './harness';
+import { out, runScreenshot, runSmoke, runUiCheck } from './harness';
 import { registerIpc } from './ipc';
 import { SettingsStore } from './settings-store';
 import { AppTray } from './tray';
@@ -13,6 +13,28 @@ const cli = parseCli(process.argv);
 if (cli.userDataDir) app.setPath('userData', path.resolve(cli.userDataDir));
 
 const testMode = cli.smoke || cli.smokeUi !== null || cli.screenshot !== null;
+
+/** Result-line prefix the runner scripts look for in each test mode. */
+function failPrefix(): string {
+  if (cli.smokeUi !== null) return `SMOKE-UI FAIL phase ${cli.smokeUi}:`;
+  if (cli.screenshot) return 'SCREENSHOT FAIL';
+  return 'SMOKE FAIL';
+}
+
+// Registering these handlers also stops Electron from showing its blocking
+// "Uncaught Exception" dialog. Automated runs fail fast with a result line;
+// the normal app logs and keeps running.
+function onFatal(kind: string, err: unknown): void {
+  const detail = err instanceof Error ? (err.stack ?? err.message) : String(err);
+  if (testMode) {
+    console.error(`[${kind}] ${detail}`);
+    out(`${failPrefix()} ${kind}: ${err instanceof Error ? err.message : String(err)}`, 1);
+  } else {
+    console.error(`[${kind}]`, detail);
+  }
+}
+process.on('uncaughtException', (err) => onFatal('uncaught exception', err));
+process.on('unhandledRejection', (reason) => onFatal('unhandled rejection', reason));
 
 function createStore(): SettingsStore {
   if (cli.smoke) {
@@ -51,7 +73,7 @@ function start(): void {
   const win = ctrl.createWindow();
   if (!cli.smoke) {
     ctrl.tray = new AppTray({
-      isWindowVisible: () => !!ctrl.win && ctrl.win.isVisible(),
+      isWindowVisible: () => ctrl.win?.isVisible() ?? false,
       toggleWindow: () => ctrl.toggleWindow(),
       getSettings: () => ctrl.store.get(),
       setCompact: (on) => ctrl.setCompact(on),
@@ -97,6 +119,6 @@ if (!testMode && !app.requestSingleInstanceLock()) {
     .then(start)
     .catch((e: unknown) => {
       console.error(e);
-      if (testMode) process.stdout.write(`SMOKE FAIL startup error: ${String(e)}\n`, () => app.exit(1));
+      if (testMode) out(`${failPrefix()} startup error: ${String(e)}`, 1);
     });
 }

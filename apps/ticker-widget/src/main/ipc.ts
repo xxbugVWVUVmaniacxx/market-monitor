@@ -2,13 +2,14 @@ import { ipcMain } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { IPC } from '../shared/ipc';
 import type { Controller } from './controller';
+import { isTrustedSender } from './ipc-guard';
 
 /**
  * Register IPC handlers. Messages are only accepted from the widget window's
  * own renderer; every argument is validated inside the controller.
  */
 export function registerIpc(ctrl: Controller): void {
-  const trusted = (e: IpcMainEvent | IpcMainInvokeEvent) => !!ctrl.win && e.sender === ctrl.win.webContents;
+  const trusted = (e: IpcMainEvent | IpcMainInvokeEvent) => isTrustedSender(ctrl.win, e.sender);
 
   const handle = (channel: string, fn: (arg: unknown) => unknown) => {
     ipcMain.handle(channel, (e, arg: unknown) => {
@@ -18,7 +19,13 @@ export function registerIpc(ctrl: Controller): void {
   };
   const on = (channel: string, fn: (arg: unknown) => void) => {
     ipcMain.on(channel, (e, arg: unknown) => {
-      if (trusted(e)) fn(arg);
+      if (!trusted(e)) return;
+      try {
+        fn(arg);
+      } catch (err) {
+        // A throw here would surface as an uncaught exception (blocking dialog).
+        console.error(`IPC ${channel} failed:`, err);
+      }
     });
   };
 
