@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatPrice,
   formatTime,
+  formatAge,
   formatVolume,
 } from '../src/shared/format';
 
@@ -78,6 +79,27 @@ describe('formatTime', () => {
     const d = new Date(2026, 11, 4, 9, 5, 7);
     expect(formatTime(d.getTime())).toBe('09:05:07');
     expect(formatTime(new Date(2026, 11, 4, 23, 59, 59).getTime())).toBe('23:59:59');
+  });
+});
+
+describe('formatAge', () => {
+  const now = new Date(2026, 11, 7, 10, 0, 0).getTime();
+  const ago = (ms: number) => formatAge(now - ms, now);
+  it('says just now under one minute, including clock skew', () => {
+    expect(ago(0)).toBe('just now');
+    expect(ago(59_999)).toBe('just now');
+    expect(ago(-5_000)).toBe('just now');
+  });
+  it('counts whole minutes under an hour', () => {
+    expect(ago(60_000)).toBe('1m ago');
+    expect(ago(5 * 60_000 + 59_000)).toBe('5m ago');
+    expect(ago(59 * 60_000 + 59_999)).toBe('59m ago');
+  });
+  it('switches to hours, then days', () => {
+    expect(ago(60 * 60_000)).toBe('1h ago');
+    expect(ago(23 * 3_600_000 + 59 * 60_000)).toBe('23h ago');
+    expect(ago(24 * 3_600_000)).toBe('1d ago');
+    expect(ago(50 * 3_600_000)).toBe('2d ago');
   });
 });
 

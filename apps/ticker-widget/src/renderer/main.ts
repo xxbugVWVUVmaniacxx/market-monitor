@@ -1,4 +1,4 @@
-import { formatTime } from '../shared/format';
+import { formatAge, formatTime } from '../shared/format';
 import type { AppState, MarketStatus } from '../shared/types';
 import { initAddBox } from './addbox';
 import { initDragReorder } from './dnd';
@@ -52,6 +52,22 @@ function queueFit(): void {
   });
 }
 
+/**
+ * Footer freshness: relative age ("Updated 3m ago") so staleness reads at a
+ * glance; the exact local time stays available as a hover tooltip.
+ */
+function renderUpdated(): void {
+  if (!state) return;
+  const { poll } = state;
+  const retrying = poll.errors.some((e) => e.kind === 'network' || e.kind === 'rate-limit');
+  const age = poll.updatedAt !== null ? formatAge(poll.updatedAt, Date.now()) : '—';
+  setText(updated, `Updated ${age}${retrying ? ' · ⚠ retrying' : ''}`);
+  updated.title = poll.updatedAt !== null ? `Last update at ${formatTime(poll.updatedAt)}` : '';
+}
+
+// Polls are 5 min apart while the market is closed, so tick the age on its own.
+setInterval(renderUpdated, 15_000);
+
 const rows = new RowList(list, { onRemove: (s) => void api.removeSymbol(s) });
 const settingsPanel = initSettingsPanel(api, queueFit);
 
@@ -70,9 +86,7 @@ function render(next: AppState): void {
   rows.render(settings.symbols, poll.quotes);
   emptyHint.hidden = settings.symbols.length > 0;
 
-  const retrying = poll.errors.some((e) => e.kind === 'network' || e.kind === 'rate-limit');
-  const time = poll.updatedAt !== null ? formatTime(poll.updatedAt) : '—';
-  setText(updated, `Updated ${time}${retrying ? ' · ⚠ retrying' : ''}`);
+  renderUpdated();
 
   settingsPanel.update(next);
   queueFit();

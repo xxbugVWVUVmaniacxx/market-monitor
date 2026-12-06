@@ -59,6 +59,20 @@ export function formatTime(epochMs: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/**
+ * Freshness of data as a short relative age: `just now` (under 1 min),
+ * `5m ago`, `2h ago`, `3d ago`. Whole units, rounded down; negative ages
+ * (clock skew) count as `just now`.
+ */
+export function formatAge(epochMs: number, nowMs: number): string {
+  const minutes = Math.floor(Math.max(0, nowMs - epochMs) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
 export type Direction = 'up' | 'down' | 'flat';
 
 export function direction(change: number): Direction {
