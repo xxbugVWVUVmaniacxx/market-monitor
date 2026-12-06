@@ -1,0 +1,23 @@
+{
+  "name": "market-monitor",
+  "private": true,
+  "description": "Personal financial market monitoring tools.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w ticker-widget",
+    "build": "npm run build -w ticker-widget",
+    "typecheck": "npm run typecheck -w ticker-widget",
+    "lint": "npm run lint -w ticker-widget",
+    "test": "npm run test -w ticker-widget",
+    "smoke": "npm run smoke -w ticker-widget",
+    "smoke:ui": "npm run smoke:ui -w ticker-widget",
+    "screenshots": "npm run screenshots -w ticker-widget",
+    "icons": "npm run icons -w ticker-widget",
+    "fixtures": "npm run fixtures -w ticker-widget"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
