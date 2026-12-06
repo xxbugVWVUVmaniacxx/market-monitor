@@ -15,7 +15,9 @@
     "smoke:ui": "npm run smoke:ui -w ticker-widget",
     "screenshots": "npm run screenshots -w ticker-widget",
     "icons": "npm run icons -w ticker-widget",
-    "fixtures": "npm run fixtures -w ticker-widget"
+    "fixtures": "npm run fixtures -w ticker-widget",
+    "dist:win": "npm run dist:win -w ticker-widget",
+    "dist:mac": "npm run dist:mac -w ticker-widget"
   },
   "engines": {
     "node": ">=22.18"

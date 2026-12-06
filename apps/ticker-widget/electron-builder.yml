@@ -1,0 +1,62 @@
+# electron-builder config for Ticker Widget (unsigned builds; see README "Signing").
+appId: com.marketmonitor.tickerwidget
+productName: Ticker Widget
+copyright: Copyright © 2026 market-monitor
+
+directories:
+  output: release
+  buildResources: build
+
+# Everything the app needs at runtime is bundled into out/ by electron-vite
+# (including electron-updater), so no node_modules are packaged.
+files:
+  - package.json
+  - out/**/*
+  - build/tray*.png
+npmRebuild: false
+
+publish:
+  provider: github
+  owner: xxbugVWVUVmaniacxx
+  repo: market-monitor
+  releaseType: release
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+  # Signing stays off until CSC_LINK / CSC_KEY_PASSWORD secrets exist in CI.
+
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Ticker-Widget-Setup-${version}.${ext}
+  shortcutName: Ticker Widget
+  uninstallDisplayName: Ticker Widget
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.finance
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  artifactName: Ticker-Widget-${version}-${arch}.${ext}
+  # Unsigned: no identity, no hardened runtime. To sign later, remove
+  # `identity: null`, set hardenedRuntime: true and provide CSC_LINK etc.
+  identity: null
+  hardenedRuntime: false
+  extendInfo:
+    # Menu-bar app: no Dock icon (the app also calls app.dock.hide()).
+    LSUIElement: true
+
+dmg:
+  artifactName: Ticker-Widget-${version}-${arch}.${ext}
