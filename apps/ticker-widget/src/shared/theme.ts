@@ -1,0 +1,67 @@
+/**
+ * Color tokens (single source of truth). Up/down use an Okabe-Ito based
+ * blue/orange pair that stays distinguishable with deuteranopia; direction is
+ * never carried by color alone (see the ▲/▼ glyphs and signs).
+ */
+export interface ThemeTokens {
+  panel: string;
+  text: string;
+  textMuted: string;
+  up: string;
+  down: string;
+  neutral: string;
+  border: string;
+  track: string;
+  hover: string;
+  inputBg: string;
+  accent: string;
+}
+
+export type ColorScheme = 'light' | 'dark';
+
+export const THEME: Record<ColorScheme, ThemeTokens> = {
+  light: {
+    panel: '#F7F7F8',
+    text: '#1C1C1E',
+    textMuted: '#5E5E63',
+    up: '#0072B2',
+    down: '#A65200',
+    neutral: '#6B6B70',
+    border: '#DCDCE0',
+    track: '#C9C9CF',
+    hover: '#ECECEF',
+    inputBg: '#FFFFFF',
+    accent: '#0072B2',
+  },
+  dark: {
+    panel: '#1C1C1E',
+    text: '#F2F2F7',
+    textMuted: '#A1A1A6',
+    up: '#56B4E9',
+    down: '#E69F00',
+    neutral: '#8E8E93',
+    border: '#3A3A3C',
+    track: '#55555A',
+    hover: '#2C2C2E',
+    inputBg: '#2C2C2E',
+    accent: '#56B4E9',
+  },
+};
+
+/** Tokens used as text colors on the panel; each must reach WCAG AA (4.5:1). */
+export const TEXT_TOKENS = ['text', 'textMuted', 'up', 'down', 'neutral'] as const satisfies readonly (keyof ThemeTokens)[];
+
+/** `textMuted` -> `--text-muted` */
+export function cssVarName(token: keyof ThemeTokens): string {
+  return `--${token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+}
+
+/** CSS custom properties for a scheme, e.g. `{ '--up': '#0072B2', ... }`. */
+export function themeCssVars(scheme: ColorScheme): Record<string, string> {
+  const tokens = THEME[scheme];
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(tokens) as (keyof ThemeTokens)[]) {
+    out[cssVarName(key)] = tokens[key];
+  }
+  return out;
+}
