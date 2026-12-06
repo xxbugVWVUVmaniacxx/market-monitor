@@ -86,10 +86,10 @@ describe('electron-builder.yml', () => {
   it('builds a per-user one-click NSIS installer', () => {
     expect(b.nsis).toMatchObject({ oneClick: true, perMachine: false });
     expect(dig(b, 'win', 'target', 0, 'target')).toBe('nsis');
-    expect(dig(b, 'win', 'target', 0, 'arch')).toContain('x64');
+    expect(dig(b, 'win', 'target', 0, 'arch')).toEqual(['x64']);
   });
-  it('builds unsigned dmg + zip for x64 and arm64 on macOS', () => {
-    expect(dig(b, 'mac', 'identity')).toBeNull();
+  it('builds ad-hoc signed dmg + zip for x64 and arm64 on macOS', () => {
+    expect(dig(b, 'mac', 'identity')).toBe('-');
     expect(dig(b, 'mac', 'hardenedRuntime')).toBe(false);
     const targets = objs(dig(b, 'mac', 'target'));
     expect(targets.map((t) => t.target)).toEqual(['dmg', 'zip']);

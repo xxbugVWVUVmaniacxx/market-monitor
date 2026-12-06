@@ -20,7 +20,7 @@ Download the latest installer from [Releases](https://github.com/xxbugVWVUVmania
 
 | OS | File |
 |---|---|
-| Windows 10/11 (x64 or arm64) | `Ticker-Widget-Setup-<version>.exe`: per-user install, no admin rights needed |
+| Windows 10/11 (x64; ARM PCs run it via emulation) | `Ticker-Widget-Setup-<version>.exe`: per-user install, no admin rights needed |
 | macOS, Apple silicon | `Ticker-Widget-<version>-arm64.dmg` |
 | macOS, Intel | `Ticker-Widget-<version>-x64.dmg` |
 
@@ -90,7 +90,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the bundle build
 
 ### Signing (currently off)
 
-Builds are unsigned. To enable signing later, add the repository secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`, and for Apple notarization `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). Then uncomment the matching lines in `release.yml`, and for macOS remove `identity: null` and turn `hardenedRuntime` back on in `electron-builder.yml`.
+Builds are unsigned. To enable signing later, add the repository secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`, and for Apple notarization `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`). Then uncomment the matching lines in `release.yml`, and for macOS replace the ad-hoc `identity: '-'` with your signing identity (or remove it) and turn `hardenedRuntime` back on in `electron-builder.yml`.
 
 ## Disclaimer
 

@@ -55,3 +55,9 @@ Choices made where the build brief (`01-ticker-widget-build-prompt.md`) was sile
 - electron-updater's own logger is turned off; update errors are logged once by the app — its default logger prints full HTTP headers on every failed check.
 - Workflow and electron-builder configs are parsed and checked by `test/config.test.ts` (with the `yaml` devDependency) — actionlint isn't installed here, and this keeps the check in every CI run.
 - Release instructions use `npm version <level> --no-git-tag-version` followed by a manual commit and annotated tag — inside an npm workspace `npm version` doesn't create the git commit and tag.
+
+## Pre-release adjustments (owner decisions, 2026-12-06)
+
+- Windows installer is x64 only (supersedes the combined x64 + arm64 installer): halves the download; ARM Windows PCs run x64 through emulation.
+- macOS builds are ad-hoc signed (`identity: '-'`, no certificate) instead of fully unsigned: fully unsigned Apple-silicon builds are reported as "damaged". Hardened runtime stays off; still no notarization, so the right-click → Open step remains.
+- Repo made public before the first release so installers and update checks can reach GitHub Releases.

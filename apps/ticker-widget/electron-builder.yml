@@ -25,9 +25,9 @@ win:
   icon: build/icon.ico
   target:
     - target: nsis
+      # x64 only: ARM Windows PCs run it through emulation; halves the download.
       arch:
         - x64
-        - arm64
   # Signing stays off until CSC_LINK / CSC_KEY_PASSWORD secrets exist in CI.
 
 nsis:
@@ -50,9 +50,10 @@ mac:
         - x64
         - arm64
   artifactName: Ticker-Widget-${version}-${arch}.${ext}
-  # Unsigned: no identity, no hardened runtime. To sign later, remove
-  # `identity: null`, set hardenedRuntime: true and provide CSC_LINK etc.
-  identity: null
+  # Ad-hoc signed ("-"): no certificate, but Apple-silicon Macs will open it
+  # (fully unsigned arm64 builds are reported as "damaged"). To sign properly
+  # later, remove this line, set hardenedRuntime: true and provide CSC_LINK etc.
+  identity: '-'
   hardenedRuntime: false
   extendInfo:
     # Menu-bar app: no Dock icon (the app also calls app.dock.hide()).
