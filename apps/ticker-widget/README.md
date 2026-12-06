@@ -29,11 +29,21 @@ Download the latest installer from [Releases](https://github.com/xxbugVWVUVmania
 The builds are not code-signed, so the OS warns the first time you open them.
 
 - **Windows (SmartScreen):** when "Windows protected your PC" appears, click **More info**, then **Run anyway**.
-- **macOS (Gatekeeper):** open the DMG and drag **Ticker Widget** to Applications. Then **right-click the app → Open** and confirm. If macOS says the app "is damaged" or still refuses, run:
+- **macOS (Gatekeeper):** the builds are ad-hoc signed but not notarized. Allow the app once:
+  1. Open the DMG and drag **Ticker Widget** to Applications.
+  2. Open the app. When macOS warns that it can't verify the app, click **Done** (not Move to Trash).
+  3. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to *"Ticker Widget" was blocked…*. Confirm with your password or Touch ID.
+  4. Open the app again and click **Open Anyway** in the dialog. After this it opens normally.
+
+  On macOS 14 Sonoma and earlier, **right-click the app → Open** also works. On macOS 15 Sequoia and later it no longer does, so use the steps above.
+
+  If **Open Anyway** doesn't appear, or macOS says the app "is damaged", run this in Terminal. It clears the downloaded-from-internet flag for this app only:
 
   ```sh
   xattr -dr com.apple.quarantine "/Applications/Ticker Widget.app"
   ```
+
+  Don't turn off Gatekeeper for the whole system; it isn't needed.
 
 The widget has no Dock or taskbar icon: use the tray / menu-bar icon to show or hide it, toggle compact mode, set launch at login, check for updates or quit.
 
