@@ -3,13 +3,14 @@ import type { BrowserWindow } from 'electron';
 import { classifyError } from '../shared/errors';
 import { IPC } from '../shared/ipc';
 import { isPermutation } from '../shared/list';
+import { isReleasePageUrl } from '../shared/updates';
 import { clampOpacity } from '../shared/settings';
 import { normalizeSymbol } from '../shared/symbols';
 import type { AddSymbolResult, AppState, Quote, RenderReport, UpdateState, WindowPosition } from '../shared/types';
 import { Poller } from './poller';
 import type { SettingsStore } from './settings-store';
 import type { AppTray } from './tray';
-import { checkForUpdates } from './updater';
+import { Updater } from './updater';
 import { createWidgetWindow, fitToContent, openExternal } from './window';
 
 export interface ControllerOptions {
@@ -29,7 +30,7 @@ export class Controller {
   lastReport: RenderReport | null = null;
   /** Show the window once it has been fitted to its content (avoids a resize flash). */
   showOnFirstFit = false;
-  private update: UpdateState = { kind: 'idle' };
+  readonly updater: Updater;
   private contentHeight = 0;
   private readonly reportListeners = new Set<(r: RenderReport) => void>();
 
@@ -40,6 +41,7 @@ export class Controller {
       getSymbols: () => this.store.get().symbols,
       onUpdate: () => this.broadcast(),
     });
+    this.updater = new Updater(() => this.broadcast());
   }
 
   /** The widget window, or null once it is closed/destroyed (never a dead object). */
@@ -69,7 +71,7 @@ export class Controller {
       version: app.getVersion(),
       settings: this.store.get(),
       poll: this.poller.snapshot(),
-      update: this.update,
+      update: this.updater.state,
     };
   }
 
@@ -144,16 +146,13 @@ export class Controller {
     if (this.opts.applyLoginItem) app.setLoginItemSettings({ openAtLogin: this.store.get().launchAtLogin });
   }
 
-  async checkForUpdates(): Promise<UpdateState> {
-    this.update = { kind: 'checking' };
-    this.broadcast();
-    this.update = await checkForUpdates();
-    this.broadcast();
-    return this.update;
+  checkForUpdates(): Promise<UpdateState> {
+    return this.updater.check();
   }
 
   openUpdatePage(): void {
-    if (this.update.kind === 'available' && this.update.url) openExternal(this.update.url);
+    const u = this.updater.state;
+    if (u.kind === 'available' && isReleasePageUrl(u.url)) openExternal(u.url);
   }
 
   resizeToContent(height: unknown): void {
@@ -204,6 +203,7 @@ export class Controller {
   shutdown(): void {
     this.quitting = true;
     this.poller.stop();
+    this.updater.stop();
     try {
       this.store.flush();
     } catch (e) {

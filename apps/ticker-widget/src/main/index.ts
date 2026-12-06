@@ -102,6 +102,7 @@ function start(): void {
       }, 1500);
     });
     ctrl.applyLoginItem();
+    ctrl.updater.start();
   }
 
   ctrl.poller.start();
