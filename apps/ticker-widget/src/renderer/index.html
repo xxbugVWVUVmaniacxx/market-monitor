@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Ticker Widget</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="panel" class="panel">
+      <header id="header" class="header">
+        <span class="title">Market Monitor</span>
+        <span id="market-badge" class="badge" data-status="closed">
+          <span class="badge-glyph" aria-hidden="true">○</span>
+          <span class="badge-label">Closed</span>
+        </span>
+        <span class="header-buttons">
+          <button id="btn-compact" class="icon-btn" type="button" title="Compact mode" aria-label="Toggle compact mode" aria-pressed="false">⇲</button>
+          <button id="btn-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings" aria-expanded="false">⚙</button>
+          <button id="btn-close" class="icon-btn" type="button" title="Hide (still in tray)" aria-label="Hide widget">×</button>
+        </span>
+      </header>
+
+      <section id="settings" class="settings" hidden aria-label="Settings">
+        <label class="setting">
+          <span>Opacity</span>
+          <input id="opacity" type="range" min="40" max="100" step="1" value="95" />
+          <span id="opacity-value" class="num">95 %</span>
+        </label>
+        <label class="setting">
+          <input id="launch-at-login" type="checkbox" />
+          <span>Launch at login</span>
+        </label>
+        <div class="setting">
+          <button id="btn-check-updates" class="text-btn" type="button">Check for updates</button>
+          <span id="update-text" class="muted"></span>
+          <button id="btn-open-update" class="text-btn" type="button" hidden>Open release page</button>
+        </div>
+        <p class="muted small">Version <span id="app-version"></span></p>
+        <p class="muted small">Data from Yahoo Finance's unofficial public endpoint; may be delayed. Not investment advice.</p>
+        <div class="setting">
+          <button id="btn-quit" class="text-btn" type="button">Quit Ticker Widget</button>
+        </div>
+      </section>
+
+      <div id="list-wrap" class="list-wrap">
+        <ul id="list" class="list" aria-label="Watchlist"></ul>
+        <div id="insert-line" class="insert-line" hidden></div>
+      </div>
+
+      <footer id="footer" class="footer">
+        <p id="empty-hint" class="hint" hidden>Add a ticker like AAPL, SPY or BTC-USD</p>
+        <div class="add-box">
+          <input id="add-input" type="text" placeholder="Add symbol…" autocomplete="off" spellcheck="false" maxlength="24" aria-label="Add symbol" />
+          <span id="add-spinner" class="spinner" hidden aria-label="Checking symbol"></span>
+        </div>
+        <p id="add-error" class="add-error" role="alert" hidden></p>
+        <p id="updated" class="updated muted">Updated —</p>
+      </footer>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
