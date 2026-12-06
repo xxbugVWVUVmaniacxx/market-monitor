@@ -39,3 +39,19 @@ Choices made where the build brief (`01-ticker-widget-build-prompt.md`) was sile
 - Uncaught exceptions and unhandled rejections are always handled in main: test modes print the mode's FAIL line (`SMOKE FAIL`, `SCREENSHOT FAIL`, `SMOKE-UI FAIL`) and exit 1, the normal app logs and keeps running — Electron's default blocking "Uncaught Exception" dialog must never appear (it also hangs automated runs).
 - `Controller.win` returns null once the window or its webContents is destroyed, and IPC sender checks never throw — late renderer IPC during shutdown is ignored (regression-tested in `ipc-guard.test.ts` and `smoke:ui` phase 2).
 - Footer shows data freshness as a relative age ("Updated just now" / "3m ago" / "2h ago"), re-rendered every 15 s between polls; the exact `HH:mm:ss` moved to a hover tooltip. Owner request 2026-12-07: freshness matters, not the clock time. Supersedes brief §6.2/§6.8 "Updated time: local HH:mm:ss".
+
+## Ticker Widget, Milestone B (2026-12-06)
+
+- `electron` is pinned to an exact version (`45.6.1`) — electron-builder needs a fixed version and can't read the hoisted workspace install for a range.
+- `electron-updater` is a devDependency bundled into `out/main` by electron-vite, and electron-builder packages only `out/**`, `build/tray*.png` and `package.json` (no `node_modules`) — avoids workspace-hoisting problems in electron-builder's dependency collection and keeps the app small.
+- Windows ships one NSIS installer containing both x64 and arm64 (`arch: [x64, arm64]`, ~237 MB); it builds cleanly locally — the brief asks for arm64 when it builds; electron-updater handles the combined installer. Drop `arm64` to halve the download if size matters more.
+- Artifact names have no spaces (`Ticker-Widget-Setup-<version>.exe`, `Ticker-Widget-<version>-<arch>.dmg|zip`) — GitHub rewrites spaces in asset names, which can break update metadata URLs.
+- macOS sets `LSUIElement: true` — a menu-bar app with no Dock icon even before `app.dock.hide()` runs.
+- macOS keeps `identity: null` as the brief specifies (no signing at all). Risk: Apple-silicon builds may then be reported as "damaged"; if `xattr -dr com.apple.quarantine` does not fix it, switch to ad-hoc signing (`identity: "-"`, still no certificate) — not verifiable on this Windows host.
+- `release.yml` has a small `create-release` job (ubuntu, `gh release create --verify-tag --generate-notes`) before the Windows/macOS packaging matrix — two electron-builder jobs racing to create the same release can fail; both then upload into the existing non-draft release.
+- `ci.yml` runs on pushes to `main` and on pull requests (not on every branch push), with `cancel-in-progress` per ref, `fail-fast: false` and the npm cache — no duplicate runs for PR branches, minimal macOS minutes, per-OS results kept.
+- CI does not download the Electron binary (Electron 45 fetches it lazily on first launch; lint/typecheck/test/bundle never launch it) — saves time and bandwidth.
+- The macOS update check uses the same schedule as Windows (10 s after start, then every 6 h) and treats HTTP 404 as "No published release found." (no releases yet, or the repo is still private); the "Open release page" button only opens URLs under this repo's releases page.
+- electron-updater's own logger is turned off; update errors are logged once by the app — its default logger prints full HTTP headers on every failed check.
+- Workflow and electron-builder configs are parsed and checked by `test/config.test.ts` (with the `yaml` devDependency) — actionlint isn't installed here, and this keeps the check in every CI run.
+- Release instructions use `npm version <level> --no-git-tag-version` followed by a manual commit and annotated tag — inside an npm workspace `npm version` doesn't create the git commit and tag.
