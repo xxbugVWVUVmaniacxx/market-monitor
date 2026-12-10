@@ -61,3 +61,59 @@ Choices made where the build brief (`01-ticker-widget-build-prompt.md`) was sile
 - Windows installer is x64 only (supersedes the combined x64 + arm64 installer): halves the download; ARM Windows PCs run x64 through emulation.
 - macOS builds are ad-hoc signed (`identity: '-'`, no certificate) instead of fully unsigned: fully unsigned Apple-silicon builds are reported as "damaged". Hardened runtime stays off; still no notarization, so users allow it once via System Settings → Privacy & Security → Open Anyway (right-click → Open no longer works on macOS 15+).
 - Repo made public before the first release so installers and update checks can reach GitHub Releases.
+
+## v0.2 (sections)
+
+Choices made where brief 02 (`02-sections-and-time-ranges-build-prompt.md`) was silent. Built 2026-12-09.
+
+### Data and math
+
+- 1D rows keep the v0.1 values: baseline `previousClose ?? chartPreviousClose`, low/high = the day's `regularMarketDayLow/High` widened by the live price — the 1D response already carries the exact day range; the bar-lows/highs rule is for the coarse 5D–1Y bars.
+- Range low/high also include the closes, so a response without `low[]`/`high[]` still gets a range.
+- Downsampling is bucketed min/max: first and last kept, the interior split into floor((max − 2) / 2) buckets, each contributing its lowest and highest point in time order — keeps every extreme, ≤ 120 points.
+- The range cache stores the downsampled closes plus the full-response low/high (not the raw bars) — keeps `range-cache.json` small and nothing else needs the bars.
+- While a range series is loading, the row shows the live price, "—" for the change and "Loading…" in place of the sparkline; the low/high bar is hidden.
+- `· 1D` is shown as the range tag too, as the brief's example shows for every range.
+- Volume is drawn in the normal text color in 1D (v0.1 drew it muted), so graying it out outside 1D is visible; outside 1D it is muted with the tooltip "Today's volume — not affected by the 1M range".
+
+### Fetching
+
+- The fetch gate starts closed (not focused, window not shown yet); the normal start shows and focuses the window, and that focus triggers the first fetch.
+- When the gate switches to background, the next poll is due 2 min / 15 min after the last attempt (at once if already overdue); the background interval is never shorter than the current backoff.
+- "Market open" for the background cadence means status `open`; pre/after-hours count as closed (as for v0.1's 5 min cadence).
+- The market badge is recomputed every 15 s from the last known trading period (kept across cycles, persisted in `live-cache.json`); a status change also re-plans the next poll, because the cadence depends on it.
+- Range staleness is checked after every live poll, on focus, on section changes and on expand, but a pair is fetched only when missing or past its max age — never on the 15 s cadence.
+- Range fetch failures keep the last good series and back off per pair (15 s, 30 s, … 5 min); "not found" waits a full max age.
+- Adding a ticker that another section already shows uses its live quote: no validation request.
+- No full re-poll after adding a ticker (v0.1 polled everything): the validation request already returned a fresh quote — saves one request per symbol.
+- Symbol validation only runs while the gate is open; it otherwise returns "Couldn't reach data source" (in practice unreachable, since adding needs a focused window).
+- The window counts as hidden when `!isVisible() || isMinimized()`, re-read on `show`, `hide`, `minimize` and `restore`.
+- `live-cache.json` is written after every live cycle (atomic, compact JSON, 1D sparklines included so the startup view is complete); `range-cache.json` after each batch of range fetches and on quit.
+- A pair's `usedAt` is refreshed whenever an expanded section needs it; entries unused for 7 days are dropped on load and on every save.
+- Corrupt cache files are ignored and overwritten by the next save (not renamed like a corrupt `settings.json`) — they hold no user data.
+- Every market-data request goes through one `MarketData` object that counts requests started and bytes per type — the smoke gate check asserts on it.
+- Data usage uses binary units (1 KB = 1024 B), one decimal, KB below 1 MB; the parts use the total's unit; a leading `≈` marks an approximate total and the tooltip explains it. Error responses are counted too. Yahoo sends no `Content-Length` for 1D responses (measured 2026-12-09), so the total is normally approximate.
+
+### Settings
+
+- Section ids must match `[A-Za-z0-9_-]{1,64}`; missing, invalid or duplicate ids get a new random id. Invalid names become `Untitled`; names over 30 characters are cut to 30.
+- A v2 file with `sections: []` stays empty (the last section was deleted); a file with neither `sections` nor `symbols` gets the fresh-install `Watchlist`.
+- Over the 100-distinct-symbol cap, validation drops the extra symbols in section order. Adding past a limit shows "⚠ Limit reached (50 per section, 100 in total)".
+- The name editor saves on blur (also when the window loses focus); Enter on an empty name keeps the old name (`Untitled` for a new section).
+
+### UI
+
+- Folder icon is an inline SVG outline folder (`currentColor`), also used in the "Click … to create a section" hint — 🗀 is not reliably in Windows fonts.
+- Section header: `▾ Name  +  1D 5D 1M 6M 1Y  ×`; the × keeps its slot at the far right and becomes visible on hover, so it never covers a range button.
+- New theme tokens, neutral grays: `sectionBg` (`#EDEDF0` / `#2A2A2D`) for the header band and `selectedBg` (`#D1D1D6` / `#48484A`) for the selected range button (plus bold text). Tested pairs: text on band 14.6 / 12.8, muted on band 5.5 / 5.6, text on selected fill 11.2 / 8.2 (light / dark).
+- The delete confirm says "1 ticker" / "N tickers".
+- Tray item is "Keep Updating in Background" (title case like the other tray items).
+
+### Tests and tooling
+
+- `--assume-focused` also ignores real focus/blur events and renderer occlusion reports — test windows may sit behind other windows on the desktop; the UI check changes the gate directly to test the footer and the covered-window pause. Real Chromium occlusion is best effort and covered only by the gate unit tests.
+- `npm run smoke` is three launches on one user-data dir: fetch (`SMOKE OK`), restart with no range request (`SMOKE CACHE OK`), and the gate check (`SMOKE GATE OK`), whose window is shown inactive so it is visible but unfocused, not trivially paused by being hidden. Focus is simulated by calling the same handler the window's `focus` event calls.
+- The UI check dispatches the `blur` event for the empty add cell itself: Chromium fires no blur events in a window without OS focus.
+- Test-mode flags `--sections=Name:RANGE:SYM,…;…`, `--collapsed=Name` and `--add-cell=Name` replace v0.1's `--symbols`.
+- Range fixtures are named `SYMBOL-RANGE.json` (`AAPL-5D.json`); `npm run fixtures -- AAPL-5D …` captures only the named ones, so the v0.1 1D fixtures (and the tests pinned to their values) stay unchanged.
+- The focus gate's orchestration lives in `src/main/live-data.ts` (no Electron imports) so it is unit-tested with the real poller and range fetcher, fake timers and temp cache files.
