@@ -1,18 +1,20 @@
 import path from 'node:path';
 import { app, nativeTheme, powerMonitor } from 'electron';
 import { parseCli } from '../shared/cli';
-import { defaultSettings } from '../shared/settings';
+import type { SeedSection } from '../shared/cli';
+import { defaultSettings, randomId } from '../shared/settings';
+import type { Settings } from '../shared/types';
 import { Controller } from './controller';
 import { out, runScreenshot, runSmoke, runUiCheck } from './harness';
 import { registerIpc } from './ipc';
+import { MarketData } from './market-data';
 import { SettingsStore } from './settings-store';
 import { AppTray } from './tray';
-import { fetchQuote } from './yahoo-client';
 
 const cli = parseCli(process.argv);
 if (cli.userDataDir) app.setPath('userData', path.resolve(cli.userDataDir));
 
-const testMode = cli.smoke || cli.smokeUi !== null || cli.screenshot !== null;
+const testMode = cli.smoke !== null || cli.smokeUi !== null || cli.screenshot !== null;
 
 /** Result-line prefix the runner scripts look for in each test mode. */
 function failPrefix(): string {
@@ -36,18 +38,31 @@ function onFatal(kind: string, err: unknown): void {
 process.on('uncaughtException', (err) => onFatal('uncaught exception', err));
 process.on('unhandledRejection', (reason) => onFatal('unhandled rejection', reason));
 
+/** Smoke default: Tech (5D: AAPL, MSFT) and Macro (1Y: SPY, BTC-USD). */
+const SMOKE_SECTIONS: SeedSection[] = [
+  { name: 'Tech', range: '5D', symbols: ['AAPL', 'MSFT'] },
+  { name: 'Macro', range: '1Y', symbols: ['SPY', 'BTC-USD'] },
+];
+
+/** Screenshot default: Tech (5D: AAPL, MSFT, NVDA) and Macro (1Y: SPY, ^GSPC, BTC-USD). */
+const SCREENSHOT_SECTIONS: SeedSection[] = [
+  { name: 'Tech', range: '5D', symbols: ['AAPL', 'MSFT', 'NVDA'] },
+  { name: 'Macro', range: '1Y', symbols: ['SPY', '^GSPC', 'BTC-USD'] },
+];
+
+function seeded(seed: SeedSection[], extra: Partial<Settings> = {}): Settings {
+  return {
+    ...defaultSettings(),
+    ...extra,
+    sections: seed.map((s) => ({ id: randomId(), ...s, collapsed: cli.collapsed.includes(s.name) })),
+  };
+}
+
 function createStore(): SettingsStore {
-  if (cli.smoke) {
-    // Smoke: in-memory watchlist, nothing persisted.
-    return new SettingsStore(null, { ...defaultSettings(), symbols: ['AAPL', 'BTC-USD'] });
-  }
+  // Smoke and screenshots: sections in memory, settings never persisted.
+  if (cli.smoke) return new SettingsStore(null, seeded(cli.sections ?? SMOKE_SECTIONS));
   if (cli.screenshot) {
-    return new SettingsStore(null, {
-      ...defaultSettings(),
-      opacity: 1,
-      compact: cli.compact,
-      symbols: cli.symbols ?? ['AAPL', 'SPY', 'BTC-USD', '^GSPC'],
-    });
+    return new SettingsStore(null, seeded(cli.sections ?? SCREENSHOT_SECTIONS, { opacity: 1, compact: cli.compact }));
   }
   return new SettingsStore(path.join(app.getPath('userData'), 'settings.json'));
 }
@@ -56,10 +71,16 @@ function start(): void {
   if (cli.theme) nativeTheme.themeSource = cli.theme;
   if (process.platform === 'darwin') app.dock?.hide();
 
+  const data = new MarketData();
+  const userData = app.getPath('userData');
   const ctrl = new Controller({
     store: createStore(),
-    fetchQuote: (s) => fetchQuote(s),
+    data,
+    usage: () => data.usage.totals(),
     applyLoginItem: app.isPackaged && !testMode,
+    assumeFocused: cli.assumeFocused,
+    liveCacheFile: path.join(userData, 'live-cache.json'),
+    rangeCacheFile: path.join(userData, 'range-cache.json'),
   });
   registerIpc(ctrl);
 
@@ -68,7 +89,7 @@ function start(): void {
   app.on('window-all-closed', () => {
     // Keep running in the tray.
   });
-  powerMonitor.on('resume', () => void ctrl.poller.pollNow());
+  powerMonitor.on('resume', () => ctrl.onResume());
 
   const win = ctrl.createWindow();
   if (!cli.smoke) {
@@ -78,6 +99,7 @@ function start(): void {
       getSettings: () => ctrl.store.get(),
       setCompact: (on) => ctrl.setCompact(on),
       setLaunchAtLogin: (on) => ctrl.setLaunchAtLogin(on),
+      setBackgroundUpdates: (on) => ctrl.setBackgroundUpdates(on),
       checkForUpdates: () => {
         ctrl.showWindow();
         void ctrl.checkForUpdates();
@@ -91,8 +113,8 @@ function start(): void {
     win.webContents.on('console-message', (d) => {
       if (d.level === 'warning' || d.level === 'error') console.error(`[renderer ${d.level}] ${d.message}`);
     });
-    // Screenshot and UI checks need a painted, visible (but unfocused) window.
-    if (!cli.smoke) win.once('ready-to-show', () => win.showInactive());
+    // Screenshot, UI and gate checks need a painted, visible window that never takes focus.
+    if (!cli.smoke || cli.smoke === 'gate') win.once('ready-to-show', () => win.showInactive());
   } else {
     ctrl.showOnFirstFit = true;
     win.once('ready-to-show', () => {
@@ -105,10 +127,11 @@ function start(): void {
     ctrl.updater.start();
   }
 
-  ctrl.poller.start();
+  // Nothing is fetched until the window is focused (or --assume-focused).
+  ctrl.start();
 
-  if (cli.smoke) void runSmoke(ctrl);
-  else if (cli.screenshot) void runScreenshot(ctrl, path.resolve(cli.screenshot));
+  if (cli.smoke) void runSmoke(ctrl, data, cli.smoke);
+  else if (cli.screenshot) void runScreenshot(ctrl, path.resolve(cli.screenshot), cli.addCell);
   else if (cli.smokeUi !== null) void runUiCheck(ctrl, cli.smokeUi);
 }
 

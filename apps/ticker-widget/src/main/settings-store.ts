@@ -2,8 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { validateSettings } from '../shared/settings';
 import type { Settings } from '../shared/types';
+import { writeJsonAtomic } from './json-file';
 
-/** Read settings; a corrupt file is renamed `settings.corrupt-<timestamp>.json` and defaults are used. */
+/**
+ * Read settings (v1 files migrate to v2 in `validateSettings`); a corrupt
+ * file is renamed `settings.corrupt-<timestamp>.json` and defaults are used.
+ */
 export function loadSettings(file: string): Settings {
   let text: string;
   try {
@@ -26,10 +30,7 @@ export function loadSettings(file: string): Settings {
 
 /** Atomic write: temp file in the same directory, then rename over the target. */
 export function saveSettings(file: string, settings: Settings): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
+  writeJsonAtomic(file, settings, true);
 }
 
 const SAVE_DEBOUNCE_MS = 250;

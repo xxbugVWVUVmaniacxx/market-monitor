@@ -8,6 +8,7 @@ export interface TrayActions {
   getSettings(): Settings;
   setCompact(on: boolean): void;
   setLaunchAtLogin(on: boolean): void;
+  setBackgroundUpdates(on: boolean): void;
   checkForUpdates(): void;
   quit(): void;
 }
@@ -55,6 +56,12 @@ export class AppTray {
         type: 'checkbox',
         checked: s.launchAtLogin,
         click: (item) => a.setLaunchAtLogin(item.checked),
+      },
+      {
+        label: 'Keep Updating in Background',
+        type: 'checkbox',
+        checked: s.backgroundUpdates,
+        click: (item) => a.setBackgroundUpdates(item.checked),
       },
       { label: 'Check for Updates…', click: () => a.checkForUpdates() },
       { type: 'separator' },

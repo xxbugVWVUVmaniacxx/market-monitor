@@ -1,6 +1,6 @@
 import { direction, directionGlyph, formatChange, formatPercent, formatPrice, formatVolume } from '../shared/format';
 import { rangePosition, sparklineGeometry } from '../shared/sparkline';
-import type { Quote } from '../shared/types';
+import type { RowData } from '../shared/types';
 import { el, setText, svg } from './dom';
 
 const SPARK_W = 120;
@@ -19,6 +19,7 @@ interface RowView {
   glyph: HTMLSpanElement;
   chgAbs: HTMLSpanElement;
   chgPct: HTMLSpanElement;
+  tag: HTMLSpanElement;
   rangeWrap: HTMLSpanElement;
   lo: HTMLSpanElement;
   hi: HTMLSpanElement;
@@ -47,13 +48,14 @@ function createRow(symbol: string, cb: RowCallbacks): RowView {
   const sparkBase = svg('line', { class: 'base', x1: '0', x2: String(SPARK_W) });
   const sparkLine = svg('path', { class: 'line' });
   spark.append(sparkBase, sparkLine);
-  const sparkEmpty = el('span', 'spark-empty muted', 'No intraday data');
+  const sparkEmpty = el('span', 'spark-empty muted');
 
   const chg = el('span', 'chg flat');
   const glyph = el('span', 'glyph');
   const chgAbs = el('span', 'chg-abs');
   const chgPct = el('span', 'chg-pct');
-  chg.append(glyph, ' ', chgAbs, chgPct);
+  const tag = el('span', 'range-tag muted');
+  chg.append(glyph, ' ', chgAbs, chgPct, tag);
 
   const rangeWrap = el('span', 'range-wrap');
   const lo = el('span', 'lo');
@@ -68,8 +70,8 @@ function createRow(symbol: string, cb: RowCallbacks): RowView {
 
   const remove = el('button', 'row-remove', '×');
   remove.type = 'button';
-  remove.title = `Remove ${symbol}`;
-  remove.setAttribute('aria-label', `Remove ${symbol}`);
+  remove.title = `Remove ${symbol} from this section`;
+  remove.setAttribute('aria-label', `Remove ${symbol} from this section`);
   remove.draggable = false;
   remove.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -79,36 +81,23 @@ function createRow(symbol: string, cb: RowCallbacks): RowView {
   root.append(sym, name, price, spark, sparkEmpty, chg, rangeWrap, vol, remove);
   return {
     root, name, priceValue, ccy, spark, sparkLine, sparkBase, sparkEmpty,
-    chg, glyph, chgAbs, chgPct, rangeWrap, lo, hi, range, dot, vol,
+    chg, glyph, chgAbs, chgPct, tag, rangeWrap, lo, hi, range, dot, vol,
   };
 }
 
-function updateRow(v: RowView, q: Quote | undefined): void {
-  if (!q) {
-    setText(v.name, '');
-    setText(v.priceValue, '—');
-    setText(v.ccy, '');
-    v.spark.style.display = 'none';
-    v.sparkEmpty.hidden = true;
-    v.chg.className = 'chg flat';
-    setText(v.glyph, '');
-    setText(v.chgAbs, '');
-    setText(v.chgPct, '');
-    v.rangeWrap.hidden = true;
-    setText(v.vol, '');
-    return;
-  }
-  const dir = direction(q.change);
-  setText(v.name, q.name);
-  v.name.title = q.name;
-  setText(v.priceValue, formatPrice(q.price));
-  setText(v.ccy, q.currency !== 'USD' ? q.currency : '');
+function updateRow(v: RowView, r: RowData): void {
+  setText(v.name, r.price === null ? '' : r.name);
+  v.name.title = r.name;
+  setText(v.priceValue, r.price === null ? '—' : formatPrice(r.price));
+  setText(v.ccy, r.price !== null && r.currency !== 'USD' ? r.currency : '');
+  setText(v.tag, `· ${r.range}`);
+  v.tag.title = r.range === '1D' ? 'Change since the previous close' : `Change over the ${r.range} range`;
 
-  const geo = sparklineGeometry(q.sparkline, q.previousClose, SPARK_W, SPARK_H);
+  const geo = sparklineGeometry(r.series, r.baseline, SPARK_W, SPARK_H);
   if (geo.line) {
     v.spark.style.removeProperty('display');
     v.sparkEmpty.hidden = true;
-    v.spark.setAttribute('class', `spark ${q.change >= 0 ? 'up' : 'down'}`);
+    v.spark.setAttribute('class', `spark ${(r.change ?? 0) >= 0 ? 'up' : 'down'}`);
     v.sparkLine.setAttribute('d', geo.line);
     if (geo.baselineY !== null) {
       v.sparkBase.setAttribute('y1', String(geo.baselineY));
@@ -119,53 +108,71 @@ function updateRow(v: RowView, q: Quote | undefined): void {
     }
   } else {
     v.spark.style.display = 'none';
-    v.sparkEmpty.hidden = false;
+    v.sparkEmpty.hidden = r.price === null;
+    const loading = r.range !== '1D' && r.baseline === null;
+    setText(v.sparkEmpty, loading ? 'Loading…' : r.range === '1D' ? 'No intraday data' : 'No data');
   }
 
-  v.chg.className = `chg ${dir}`;
-  setText(v.glyph, directionGlyph(q.change));
-  setText(v.chgAbs, formatChange(q.change));
-  setText(v.chgPct, formatPercent(q.changePct));
+  if (r.change === null || r.changePct === null) {
+    v.chg.className = 'chg flat';
+    setText(v.glyph, '');
+    setText(v.chgAbs, '');
+    setText(v.chgPct, '—');
+  } else {
+    v.chg.className = `chg ${direction(r.change)}`;
+    setText(v.glyph, directionGlyph(r.change));
+    setText(v.chgAbs, formatChange(r.change));
+    setText(v.chgPct, formatPercent(r.changePct));
+  }
 
-  const pos = rangePosition(q.dayLow, q.dayHigh, q.price);
-  if (pos === null || q.dayLow === null || q.dayHigh === null) {
+  const pos = r.price === null ? null : rangePosition(r.low, r.high, r.price);
+  if (pos === null || r.low === null || r.high === null) {
     v.rangeWrap.hidden = true;
   } else {
     v.rangeWrap.hidden = false;
-    setText(v.lo, `L ${formatPrice(q.dayLow)}`);
-    setText(v.hi, `H ${formatPrice(q.dayHigh)}`);
+    setText(v.lo, `L ${formatPrice(r.low)}`);
+    setText(v.hi, `H ${formatPrice(r.high)}`);
     v.dot.style.left = `${pos}%`;
-    v.range.title = `Day range ${formatPrice(q.dayLow)} – ${formatPrice(q.dayHigh)}`;
+    const label = r.range === '1D' ? 'Day range' : `${r.range} range`;
+    v.range.title = `${label} ${formatPrice(r.low)} – ${formatPrice(r.high)}`;
   }
-  setText(v.vol, q.volume !== null && q.volume > 0 ? `Vol ${formatVolume(q.volume)}` : '');
+
+  setText(v.vol, r.volume !== null && r.volume > 0 ? `Vol ${formatVolume(r.volume)}` : '');
+  // Values not computed for the section's range are de-emphasized (muted) and explained.
+  v.vol.classList.toggle('not-pertaining', !r.volumePertains);
+  v.vol.title = r.volumePertains ? "Today's volume" : `Today's volume — not affected by the ${r.range} range`;
 }
 
-/** Keyed list rendering: rows are created once per symbol and updated in place. */
+/** Keyed rows of one section: created once per symbol and updated in place. */
 export class RowList {
   private readonly views = new Map<string, RowView>();
 
   constructor(
-    private readonly list: HTMLUListElement,
+    readonly list: HTMLUListElement,
     private readonly cb: RowCallbacks,
   ) {}
 
-  render(symbols: readonly string[], quotes: Record<string, Quote>): void {
-    const keep = new Set(symbols);
+  render(rows: readonly RowData[]): void {
+    const keep = new Set(rows.map((r) => r.symbol));
     for (const [s, v] of this.views) {
       if (!keep.has(s)) {
         v.root.remove();
         this.views.delete(s);
       }
     }
-    symbols.forEach((s, i) => {
-      let v = this.views.get(s);
+    rows.forEach((r, i) => {
+      let v = this.views.get(r.symbol);
       if (!v) {
-        v = createRow(s, this.cb);
-        this.views.set(s, v);
+        v = createRow(r.symbol, this.cb);
+        this.views.set(r.symbol, v);
       }
-      updateRow(v, quotes[s]);
+      updateRow(v, r);
       if (this.list.children[i] !== v.root) this.list.insertBefore(v.root, this.list.children[i] ?? null);
     });
+  }
+
+  get size(): number {
+    return this.views.size;
   }
 
   row(symbol: string): HTMLLIElement | null {
@@ -182,10 +189,16 @@ export class RowList {
     setTimeout(() => row.classList.remove('flash'), 1000);
   }
 
-  /** Displayed price per symbol parsed back to a number (for smoke checks). */
-  displayedPrices(): Record<string, number> {
-    const out: Record<string, number> = {};
-    for (const [s, v] of this.views) out[s] = parseFloat((v.priceValue.textContent ?? '').replace(/,/g, '').replace('−', '-'));
-    return out;
+  /** Displayed price, percent and range tag per symbol (for smoke checks). */
+  displayed(): { prices: Record<string, number>; pcts: Record<string, string>; tags: Record<string, string> } {
+    const prices: Record<string, number> = {};
+    const pcts: Record<string, string> = {};
+    const tags: Record<string, string> = {};
+    for (const [s, v] of this.views) {
+      prices[s] = parseFloat((v.priceValue.textContent ?? '').replace(/,/g, '').replace('−', '-'));
+      pcts[s] = v.chgPct.textContent ?? '';
+      tags[s] = v.tag.textContent ?? '';
+    }
+    return { prices, pcts, tags };
   }
 }

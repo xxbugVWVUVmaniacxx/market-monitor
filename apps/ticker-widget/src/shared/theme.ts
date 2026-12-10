@@ -15,6 +15,10 @@ export interface ThemeTokens {
   hover: string;
   inputBg: string;
   accent: string;
+  /** Section header band (muted background). */
+  sectionBg: string;
+  /** Selected range button fill (always paired with bold text). */
+  selectedBg: string;
 }
 
 export type ColorScheme = 'light' | 'dark';
@@ -32,6 +36,8 @@ export const THEME: Record<ColorScheme, ThemeTokens> = {
     hover: '#ECECEF',
     inputBg: '#FFFFFF',
     accent: '#0072B2',
+    sectionBg: '#EDEDF0',
+    selectedBg: '#D1D1D6',
   },
   dark: {
     panel: '#1C1C1E',
@@ -45,11 +51,24 @@ export const THEME: Record<ColorScheme, ThemeTokens> = {
     hover: '#2C2C2E',
     inputBg: '#2C2C2E',
     accent: '#56B4E9',
+    sectionBg: '#2A2A2D',
+    selectedBg: '#48484A',
   },
 };
 
 /** Tokens used as text colors on the panel; each must reach WCAG AA (4.5:1). */
 export const TEXT_TOKENS = ['text', 'textMuted', 'up', 'down', 'neutral'] as const satisfies readonly (keyof ThemeTokens)[];
+
+/**
+ * Text drawn on surfaces other than the panel: [text token, background token].
+ * Each pair must also reach WCAG AA (section names and unselected range
+ * buttons on the section band, the selected range button on its fill).
+ */
+export const SURFACE_TEXT_PAIRS = [
+  ['text', 'sectionBg'],
+  ['textMuted', 'sectionBg'],
+  ['text', 'selectedBg'],
+] as const satisfies readonly (readonly [keyof ThemeTokens, keyof ThemeTokens])[];
 
 /** `textMuted` -> `--text-muted` */
 export function cssVarName(token: keyof ThemeTokens): string {

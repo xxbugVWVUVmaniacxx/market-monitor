@@ -1,5 +1,6 @@
 import { DataError, SymbolNotFoundError } from './errors';
-import type { Quote, Range, SparkPoint, TradingPeriod } from './types';
+import { downsample } from './downsample';
+import type { Quote, Range, RangeSeries, SparkPoint, TradingPeriod } from './types';
 
 type Obj = Record<string, unknown>;
 
@@ -47,13 +48,8 @@ function parseSparkline(result: Obj): SparkPoint[] {
   return points;
 }
 
-/**
- * Normalize a raw Yahoo chart response into a Quote.
- *
- * @throws SymbolNotFoundError when `chart.error` is set or `result` is empty.
- * @throws DataError when the response is malformed or has no usable price.
- */
-export function parseChartResponse(json: unknown, requestedSymbol = 'unknown'): Quote {
+/** The first chart result with its meta, or a typed error (shared by both parsers). */
+function chartResult(json: unknown, requestedSymbol: string): { result: Obj; meta: Obj } {
   if (!isObj(json) || !isObj(json.chart)) throw new DataError('Malformed response: missing chart');
   const chart = json.chart;
   if (chart.error !== null && chart.error !== undefined) {
@@ -66,7 +62,17 @@ export function parseChartResponse(json: unknown, requestedSymbol = 'unknown'): 
   }
   const result: unknown = chart.result[0];
   if (!isObj(result) || !isObj(result.meta)) throw new DataError('Malformed response: missing meta');
-  const meta = result.meta;
+  return { result, meta: result.meta };
+}
+
+/**
+ * Normalize a raw Yahoo chart response into a Quote.
+ *
+ * @throws SymbolNotFoundError when `chart.error` is set or `result` is empty.
+ * @throws DataError when the response is malformed or has no usable price.
+ */
+export function parseChartResponse(json: unknown, requestedSymbol = 'unknown'): Quote {
+  const { result, meta } = chartResult(json, requestedSymbol);
 
   const symbol = str(meta.symbol) ?? requestedSymbol;
   const price = num(meta.regularMarketPrice);
@@ -94,4 +100,42 @@ export function parseChartResponse(json: unknown, requestedSymbol = 'unknown'): 
     tradingPeriod: parseTradingPeriod(meta.currentTradingPeriod),
     exchangeTimezone: str(meta.exchangeTimezoneName),
   };
+}
+
+/** Min of `indicators.quote[0][key]` (`low`) or max (`high`), nulls skipped. */
+function barExtreme(result: Obj, key: 'low' | 'high'): number | null {
+  const indicators = result.indicators;
+  if (!isObj(indicators) || !Array.isArray(indicators.quote)) return null;
+  const q0: unknown = indicators.quote[0];
+  if (!isObj(q0) || !Array.isArray(q0[key])) return null;
+  let out: number | null = null;
+  for (const v of q0[key] as unknown[]) {
+    const n = num(v);
+    if (n === null) continue;
+    if (out === null || (key === 'low' ? n < out : n > out)) out = n;
+  }
+  return out;
+}
+
+/**
+ * Normalize a range-history response (5D/1M/6M/1Y): baseline is
+ * `meta.chartPreviousClose` (the close before the range starts; never
+ * `previousClose`, which 6M/1Y responses lack), closes are downsampled to at
+ * most 120 points, low/high come from the bars' lows/highs (full response).
+ *
+ * @throws SymbolNotFoundError, or DataError when there is no baseline.
+ */
+export function parseRangeSeries(json: unknown, requestedSymbol = 'unknown'): RangeSeries {
+  const { result, meta } = chartResult(json, requestedSymbol);
+  const baseline = num(meta.chartPreviousClose);
+  if (baseline === null) throw new DataError(`No chartPreviousClose for ${str(meta.symbol) ?? requestedSymbol}`);
+  const points = parseSparkline(result);
+  let low = barExtreme(result, 'low');
+  let high = barExtreme(result, 'high');
+  // Closes are included too, so the range still exists if a response lacks lows/highs.
+  for (const p of points) {
+    low = low === null ? p.c : Math.min(low, p.c);
+    high = high === null ? p.c : Math.max(high, p.c);
+  }
+  return { baseline, points: downsample(points), low, high };
 }

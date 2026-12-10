@@ -33,8 +33,13 @@ export function marketStatus(nowMs: number, tradingPeriod: TradingPeriod | null)
  */
 export function pollIntervalMs(status: MarketStatus, backoffLevel: number): number {
   if (backoffLevel <= 0) return status === 'open' ? OPEN_INTERVAL_MS : IDLE_INTERVAL_MS;
-  const level = Math.min(Math.floor(backoffLevel), 20);
-  return Math.min(BACKOFF_BASE_MS * 2 ** (level - 1), BACKOFF_MAX_MS);
+  return backoffMs(backoffLevel);
+}
+
+/** Retry delay after `level` (>= 1) consecutive failures: 15 s, 30 s, 60 s, ... capped at 5 min. */
+export function backoffMs(level: number): number {
+  const l = Math.min(Math.max(1, Math.floor(level)), 20);
+  return Math.min(BACKOFF_BASE_MS * 2 ** (l - 1), BACKOFF_MAX_MS);
 }
 
 export function isUsListed(quote: Quote): boolean {

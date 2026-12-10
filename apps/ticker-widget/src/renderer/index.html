@@ -18,6 +18,7 @@
           <span class="badge-label">Closed</span>
         </span>
         <span class="header-buttons">
+          <button id="btn-new-section" class="icon-btn" type="button" title="New section" aria-label="New section"><svg class="folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 3.75h4.5l1.5 1.75h6.5v7.25h-12.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
           <button id="btn-compact" class="icon-btn" type="button" title="Compact mode" aria-label="Toggle compact mode" aria-pressed="false">⇲</button>
           <button id="btn-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings" aria-expanded="false">⚙</button>
           <button id="btn-close" class="icon-btn" type="button" title="Hide (still in tray)" aria-label="Hide widget">×</button>
@@ -31,6 +32,10 @@
           <span id="opacity-value" class="num">95 %</span>
         </label>
         <label class="setting">
+          <input id="background-updates" type="checkbox" />
+          <span>Keep updating in background</span>
+        </label>
+        <label class="setting">
           <input id="launch-at-login" type="checkbox" />
           <span>Launch at login</span>
         </label>
@@ -39,6 +44,7 @@
           <span id="update-text" class="muted"></span>
           <button id="btn-open-update" class="text-btn" type="button" hidden>Open release page</button>
         </div>
+        <p id="data-usage" class="muted small"></p>
         <p class="muted small">Version <span id="app-version"></span></p>
         <p class="muted small">Data from Yahoo Finance's unofficial public endpoint; may be delayed. Not investment advice.</p>
         <div class="setting">
@@ -47,18 +53,13 @@
       </section>
 
       <div id="list-wrap" class="list-wrap">
-        <ul id="list" class="list" aria-label="Watchlist"></ul>
+        <div id="sections" class="sections" aria-label="Sections"></div>
+        <p id="no-sections" class="hint no-sections" hidden>Click <svg class="folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 3.75h4.5l1.5 1.75h6.5v7.25h-12.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg> to create a section</p>
         <div id="insert-line" class="insert-line" hidden></div>
       </div>
 
       <footer id="footer" class="footer">
-        <p id="empty-hint" class="hint" hidden>Add a ticker like AAPL, SPY or BTC-USD</p>
-        <div class="add-box">
-          <input id="add-input" type="text" placeholder="Add symbol…" autocomplete="off" spellcheck="false" maxlength="24" aria-label="Add symbol" />
-          <span id="add-spinner" class="spinner" hidden aria-label="Checking symbol"></span>
-        </div>
-        <p id="add-error" class="add-error" role="alert" hidden></p>
-        <p id="updated" class="updated muted">Updated —</p>
+        <p class="status-line muted"><span id="updated" class="updated">Updated —</span><span id="gate-state" class="gate-state"></span></p>
       </footer>
     </div>
     <script type="module" src="./main.ts"></script>
