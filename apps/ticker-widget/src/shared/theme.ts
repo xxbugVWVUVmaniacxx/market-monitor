@@ -28,9 +28,9 @@ export const THEME: Record<ColorScheme, ThemeTokens> = {
     panel: '#F7F7F8',
     text: '#1C1C1E',
     textMuted: '#5E5E63',
-    up: '#0072B2',
+    up: '#006DAA',
     down: '#A65200',
-    neutral: '#6B6B70',
+    neutral: '#68686D',
     border: '#DCDCE0',
     track: '#C9C9CF',
     hover: '#ECECEF',
@@ -45,7 +45,7 @@ export const THEME: Record<ColorScheme, ThemeTokens> = {
     textMuted: '#A1A1A6',
     up: '#56B4E9',
     down: '#E69F00',
-    neutral: '#8E8E93',
+    neutral: '#98989D',
     border: '#3A3A3C',
     track: '#55555A',
     hover: '#2C2C2E',
@@ -68,6 +68,16 @@ export const SURFACE_TEXT_PAIRS = [
   ['text', 'sectionBg'],
   ['textMuted', 'sectionBg'],
   ['text', 'selectedBg'],
+  // Rows keep their text colors while hovered, so every row text token must
+  // also pass on the hover surface (and on the section band for safety).
+  ['text', 'hover'],
+  ['textMuted', 'hover'],
+  ['up', 'hover'],
+  ['down', 'hover'],
+  ['neutral', 'hover'],
+  ['up', 'sectionBg'],
+  ['down', 'sectionBg'],
+  ['neutral', 'sectionBg'],
 ] as const satisfies readonly (readonly [keyof ThemeTokens, keyof ThemeTokens])[];
 
 /** `textMuted` -> `--text-muted` */
@@ -75,7 +85,7 @@ export function cssVarName(token: keyof ThemeTokens): string {
   return `--${token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 }
 
-/** CSS custom properties for a scheme, e.g. `{ '--up': '#0072B2', ... }`. */
+/** CSS custom properties for a scheme, e.g. `{ '--up': '#006DAA', ... }`. */
 export function themeCssVars(scheme: ColorScheme): Record<string, string> {
   const tokens = THEME[scheme];
   const out: Record<string, string> = {};

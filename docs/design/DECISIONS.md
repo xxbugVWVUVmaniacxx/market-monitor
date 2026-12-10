@@ -117,3 +117,4 @@ Choices made where brief 02 (`02-sections-and-time-ranges-build-prompt.md`) was 
 - Test-mode flags `--sections=Name:RANGE:SYM,…;…`, `--collapsed=Name` and `--add-cell=Name` replace v0.1's `--symbols`.
 - Range fixtures are named `SYMBOL-RANGE.json` (`AAPL-5D.json`); `npm run fixtures -- AAPL-5D …` captures only the named ones, so the v0.1 1D fixtures (and the tests pinned to their values) stay unchanged.
 - The focus gate's orchestration lives in `src/main/live-data.ts` (no Electron imports) so it is unit-tested with the real poller and range fetcher, fake timers and temp cache files.
+- Row text tokens must pass WCAG AA on the hover surface and section band, not just the panel (new contrast pairs in `theme.ts`). Light `up` #0072B2 → #006DAA (4.40 → 4.73:1 on hover), light `neutral` #6B6B70 → #68686D (4.50 → 4.70), dark `neutral` #8E8E93 → #98989D (4.27 → 4.85). Hue unchanged, so the deuteranopia-safe blue/orange pairing holds.

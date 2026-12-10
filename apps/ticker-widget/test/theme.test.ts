@@ -20,8 +20,8 @@ describe('contrastRatio', () => {
 
 describe('theme tokens (§6.9)', () => {
   it('uses the approved deuteranopia-safe palette', () => {
-    expect(THEME.light).toMatchObject({ panel: '#F7F7F8', up: '#0072B2', down: '#A65200', neutral: '#6B6B70' });
-    expect(THEME.dark).toMatchObject({ panel: '#1C1C1E', up: '#56B4E9', down: '#E69F00', neutral: '#8E8E93' });
+    expect(THEME.light).toMatchObject({ panel: '#F7F7F8', up: '#006DAA', down: '#A65200', neutral: '#68686D' });
+    expect(THEME.dark).toMatchObject({ panel: '#1C1C1E', up: '#56B4E9', down: '#E69F00', neutral: '#98989D' });
   });
 
   for (const scheme of schemes) {
@@ -52,7 +52,7 @@ describe('theme tokens (§6.9)', () => {
 
   it('emits CSS custom properties', () => {
     expect(cssVarName('textMuted')).toBe('--text-muted');
-    expect(themeCssVars('light')['--up']).toBe('#0072B2');
+    expect(themeCssVars('light')['--up']).toBe('#006DAA');
     expect(themeCssVars('dark')['--down']).toBe('#E69F00');
     expect(Object.keys(themeCssVars('dark'))).toHaveLength(Object.keys(THEME.dark).length);
     expect(themeCssVars('light')['--section-bg']).toBe('#EDEDF0');
